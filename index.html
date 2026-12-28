@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Fake Toll Booth</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas id="game" aria-label="Desert highway"></canvas>
+    <div id="labels"></div>
+    <div id="flash" hidden></div>
+    <main id="title">
+      <h1 id="logo" aria-label="Fake Toll Booth"></h1>
+      <div class="play">
+        <button id="solo" class="big yellow">
+          <i data-icon="play"></i>Play Solo
+        </button>
+        <div class="pair">
+          <button id="host" class="blue"><i data-icon="group"></i>Host</button
+          ><button id="join" class="blue"><i data-icon="join"></i>Join</button>
+        </div>
+        <div class="sub"><i data-icon="group"></i>1–4 Player Co-op</div>
+      </div>
+    </main>
+    <div id="hud" hidden>
+      <section id="wallet">
+        <div class="total">
+          <i data-icon="cash"></i><strong id="cash">$0</strong
+          ><small id="rate">$1/car</small>
+        </div>
+        <div class="goal">
+          <i data-icon="crown"></i>
+          <div>
+            <div class="meter"><div id="progress"></div></div>
+            <span id="goal">Golden Mega-Plaza · $15,000</span>
+          </div>
+        </div>
+      </section>
+      <button id="room" class="dark"></button>
+      <div id="raid" hidden></div>
+      <div id="prompt" hidden></div>
+      <div id="touch">
+        <div id="joystick"><span></span></div>
+        <button class="blue round" id="jump"><i data-icon="up"></i></button
+        ><button class="yellow round" id="use">E</button>
+      </div>
+    </div>
+    <nav>
+      <button id="shop" class="yellow" hidden>
+        <i data-icon="shop"></i>Shop <kbd>B</kbd></button
+      ><button id="mute" class="round dark" title="Sound [M]" aria-label="Mute">
+        <i data-icon="sound"></i></button
+      ><button
+        id="help"
+        class="round dark"
+        aria-label="Controls"
+        title="Controls [Esc]"
+      >
+        ?
+      </button>
+    </nav>
+    <div id="overlay" hidden>
+      <section id="modal" role="dialog" aria-modal="true"></section>
+    </div>
+    <div id="toast" hidden></div>
+    <script src="./game.js"></script>
+  </body>
+</html>
