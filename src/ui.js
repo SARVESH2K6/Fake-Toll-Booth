@@ -189,15 +189,28 @@ export function hud(world, session, ctx) {
       "px) translate(-50%,-100%)";
     return node;
   }
-  if (!s.started)
-    tag(
+  if (!s.started) {
+    const marker = tag(
       "cone",
       0.52,
       1.69,
       1.65,
-      '<span class="place"><kbd>E</kbd> PLACE</span>',
+      ctx
+        ? '<span class="place"><kbd>E</kbd> PLACE</span>'
+        : '<span class="place">CONE</span>',
     );
-  else {
+    if (!marker || !ctx) {
+      const angle = Math.atan2(0.52 - me.x, me.z - 1.65) + world.yaw;
+      const arrow = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"][
+        ((Math.round((angle * 4) / Math.PI) % 8) + 8) % 8
+      ];
+      el("prompt").hidden = false;
+      set(
+        el("prompt"),
+        ctx ? "<kbd>E</kbd> Place cone" : arrow + " Move to cone",
+      );
+    }
+  } else {
     if (!s.hide)
       for (let i = 0; i < lanes(s); i++)
         if (!s.cones[i] && !s.own.boom && !s.own.heavy && !s.spikes)

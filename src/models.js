@@ -159,6 +159,7 @@ export function car(g, type, color = palette[type]) {
   box(seat, ink, 0.166, 0.025, 0.018, 0, 0.21, 0.568);
   const hand = group(seat, 0.23, 0.167, 0.616);
   box(hand, 0xffad3e, 0.136, 0.302, 0.13, 0, 0.131, 0, 0.032);
+  bake(seat, false);
   const pane = box(seat, 0x386594, 0.84, 0.615, 0.035, 0, 0.344, 0.614);
   box(
     frame,

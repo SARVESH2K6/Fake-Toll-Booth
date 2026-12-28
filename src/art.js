@@ -68,9 +68,8 @@ export function orb(g, c, w, h, d, x, y, z) {
   return m;
 }
 // Bake rigid assemblies into a single draw call with flat vertex colors.
-const batchPaint = new T.MeshStandardMaterial({
+const batchPaint = new T.MeshLambertMaterial({
   vertexColors: true,
-  roughness: 0.86,
 });
 export function bake(g, shadow = true) {
   const geos = [],

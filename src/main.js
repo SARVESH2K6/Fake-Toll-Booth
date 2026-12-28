@@ -493,9 +493,10 @@ function frame(now) {
     world.draw(s, session.self, t, dt);
     hud(world, session, context(s, session.self));
   } else world.draw(null, null, t, dt);
-  slow = raw > 0.024 ? slow + 1 : Math.max(0, slow - 1);
-  if (slow > 48 && world.ratio > 0.65) {
-    world.ratio *= 0.83;
+  slow += Math.min(0.04, raw) - 1 / 54;
+  slow = Math.max(0, slow);
+  if (slow > 0.13 && world.ratio > 0.7) {
+    world.ratio *= 0.86;
     world.resize();
     slow = 0;
   }

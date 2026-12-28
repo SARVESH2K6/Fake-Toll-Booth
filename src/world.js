@@ -376,7 +376,7 @@ export class World {
       near: 0.1,
       far: 55,
     });
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.normalBias = 0.018;
     sun.shadow.bias = -0.00016;
     this.title = group(scene);
@@ -397,7 +397,10 @@ export class World {
   resize() {
     const w = innerWidth,
       h = innerHeight;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6) * this.ratio);
+    const pixelBudget = Math.sqrt(2100000 / (w * h));
+    this.renderer.setPixelRatio(
+      Math.min(devicePixelRatio, 1.6, pixelBudget) * this.ratio,
+    );
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
