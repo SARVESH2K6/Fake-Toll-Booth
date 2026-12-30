@@ -1,4 +1,6 @@
 import { lanes, fare } from "../config/upgrades.js";
+import { guests } from "../config/empire.js";
+import { onFare, escaped, visitor } from "./empire.js";
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 export const emit = (s, k, x = 0, z = 0, v = 0) =>
   s.events.push({ k, x, z, v });
@@ -11,6 +13,8 @@ export function spawn(s, l, type, z = -98) {
     id: ++s.serial,
     l,
     type,
+    guest: -1,
+    groups: 1,
     x: -4 * l,
     z,
     v: speeds[type],
@@ -28,7 +32,7 @@ export function queue(s) {
     for (let j = 0; j < 3; j++)
       spawn(s, i, i === 0 && j === 0 ? 0 : (i + j) % 3, -11 - j * 30 - i * 8);
 }
-export function collect(s, c) {
+export function collect(s, c, p = null) {
   if (c.mode !== "wait") return;
   if (c.type === 2 && !c.asked && !s.own.mega) {
     c.asked = true;
@@ -37,9 +41,18 @@ export function collect(s, c) {
     return;
   }
   const amount = fare(s, c) * (s.own.jar && Math.random() < 0.25 ? 2 : 1);
+  if (c.groups > 1) {
+    c.groups--;
+    s.cash += amount;
+    s.earned += amount;
+    if (p) p.score += amount;
+    emit(s, "cash", c.x, c.z, amount);
+    return;
+  }
   s.cash += amount;
   s.earned += amount;
   s.paid++;
+  onFare(s, c, p, amount);
   emit(s, c.type === 3 ? "gold" : "cash", c.x, c.z, amount);
   c.mode = "paid";
   c.talk = 0;
@@ -54,6 +67,7 @@ function catches(s, c) {
   );
 }
 export function traffic(s, dt) {
+  const e = s.emp;
   const n = lanes(s),
     warning = s.raid?.phase === "warning";
   for (let l = 0; l < Math.max(2, n); l++) {
@@ -65,8 +79,27 @@ export function traffic(s, dt) {
       !s.cars.some((c) => c.live && c.l === l && c.z < -77)
     ) {
       const r = Math.random();
-      spawn(s, l, r < 0.53 ? 0 : r < 0.73 ? 1 : r < 0.93 ? 2 : 3);
-      s.spawn[l] = (l < n ? 2.55 : 3.6) + Math.random() * 1.3;
+      const guest = visitor(s, l);
+      const type =
+        guests[guest]?.[1] ??
+        (r < 0.53
+          ? 0
+          : r < 0.73
+            ? 1
+            : r < (e?.world === 2 ? 0.81 : 0.93)
+              ? 2
+              : 3);
+      const car = spawn(s, l, type);
+      if (car) {
+        car.guest = guest;
+        if ([2, 15, 16].includes(guest)) car.groups = 3;
+      }
+      s.spawn[l] =
+        ((l < n ? 2.55 : 3.6) + Math.random() * 1.3) *
+        (e && (e.event === 0 || e.festival > s.t || e.world === 1) ? 0.68 : 1) *
+        (s.mode === "rush"
+          ? Math.max(0.45, 1 - Math.floor(s.t / 120) * 0.06)
+          : 1);
     }
   }
   s.guard -= dt;
@@ -88,11 +121,18 @@ export function traffic(s, dt) {
       )
         emit(s, "horn", c.x, c.z, c.type);
       if (s.hide || !catches(s, c)) c.mode = "paid";
-      else if (s.own.guard && c.l === 0 && s.guard <= 0) {
+      else if (
+        e?.event !== 5 &&
+        s.guard <= 0 &&
+        (!e || c.wait < c.max - (c.guest >= 0 ? 2.6 : 1.6)) &&
+        ((s.own.guard && c.l === 0) ||
+          (e && e.nap <= s.t && c.l > 0 && c.l <= e.crew[0]))
+      ) {
         collect(s, c);
-        s.guard = 2;
+        s.guard = e?.crew[0] ? 0.55 : 2;
       } else if (c.wait <= 0) {
         c.mode = "ram";
+        escaped(s, c);
         c.talk = 0;
         emit(s, "ram", c.x, c.z);
       }
@@ -104,6 +144,7 @@ export function traffic(s, dt) {
       let speed =
         c.mode === "yield" ? 25 : c.mode === "ram" ? 26 : speeds[c.type];
       if (stop && c.type === 1 && s.own.bump && c.z > -15) speed = 9;
+      if (e?.event === 1 && c.mode === "go") speed *= 0.8;
       const next = Math.min(c.z + dt * speed, last[c.l] - 5.6, target);
       c.v = Math.max(0, (next - c.z) / dt);
       c.z += c.v * dt;
@@ -113,7 +154,12 @@ export function traffic(s, dt) {
         c.max = c.wait =
           [15, 8, 13, 19][c.type] *
           (s.own.boom ? 1.5 : 1) *
-          (1 - 0.065 * s.level);
+          (1 - 0.065 * s.level) *
+          (guests[c.guest]?.[4] ?? 1) *
+          (1 + 0.1 * (e?.skill[1] || 0)) *
+          (s.mode === "rush"
+            ? Math.max(0.32, 1 - 0.05 * Math.floor(s.t / 120))
+            : 1);
         emit(s, s.spikes ? "pop" : "brake", c.x, c.z);
       }
       if (c.mode === "ram" && !c.hit && c.z >= -0.55) {

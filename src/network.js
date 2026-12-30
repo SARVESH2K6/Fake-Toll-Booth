@@ -19,13 +19,17 @@ export class Session {
     this.state = restored || create(mode);
     addPlayer(this.state, this.id, "You");
   }
-  async online(code) {
+  async online(code, mode = "classic") {
     if (!window.patch?.rooms)
       throw Error("Open the game on Patch to play online.");
     const api = window.patch.rooms;
     const room = code
       ? await api.join(code)
-      : await api.create({ max: 4, keep: 1 });
+      : await api.create({
+          max: 4,
+          keep: mode === "empire" ? 1440 : 2,
+          data: { mode },
+        });
     this.room = room;
     this.id = room.me.id ?? room.me;
     await new Promise((resolve, reject) => {

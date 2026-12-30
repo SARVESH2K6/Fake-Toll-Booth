@@ -1,3 +1,4 @@
+import { guests, routes } from "./empire.js";
 export const rates = [1, 5, 15, 40, 100];
 export const prices = [10, 90, 450, 1600];
 export const tiers = [
@@ -104,7 +105,22 @@ export const upgrades = [
 }));
 export const price = (s, u) =>
   u.id === "dial" ? (prices[s.level] ?? Infinity) : u.cost;
-export const fare = (s, c) =>
-  rates[s.level] * [1, 3, 2, 10, 0][c.type] + (s.own.coffee ? 10 : 0);
+export function fare(s, c) {
+  const base =
+    rates[s.level] * [1, 3, 2, 10, 0][c.type] + (s.own.coffee ? 10 : 0);
+  const e = s.emp;
+  if (!e) return base;
+  return Math.round(
+    base *
+      routes[e.world][4] *
+      (guests[c.guest]?.[2] ?? 1) *
+      ([1, 4].includes(e.event) ? 2 : 1) *
+      (1 +
+        e.prestige * 0.2 +
+        (e.skill[2] || 0) * 0.05 +
+        (e.crew[3] || 0) * 0.08 +
+        Math.min(0.1, e.rep * 0.01)),
+  );
+}
 export const lanes = (s) => (s.own.gold ? 4 : s.own.lane ? 2 : 1);
 export const money = (n) => "$" + n.toLocaleString("en-US");

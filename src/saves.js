@@ -109,7 +109,7 @@ export class Saves {
     )
       return;
     const m = s.mode;
-    if (this.blocked[m]) return;
+    if (this.blocked[m]) return this.conflict(m);
     const state = copy(s);
     state.events = [];
     Object.assign(state.players[0], { dx: 0, dz: 0, ttl: 0 });
@@ -137,10 +137,11 @@ export class Saves {
     this.status = "Another save changed. Reload to continue safely.";
     this.onStatus(this.status);
   }
-  async flush(m) {
-    if (this.busy[m] || !this.remoteReady[m] || this.blocked[m] || this.stopped)
-      return;
-    this.busy[m] = true;
+  flush(m) {
+    if (!this.remoteReady[m] || this.blocked[m] || this.stopped) return;
+    return (this.busy[m] ??= this.upload(m));
+  }
+  async upload(m) {
     try {
       do {
         const entry = this.data[m];
@@ -157,13 +158,26 @@ export class Saves {
         this.data[m].rev !== this.remote[m]
       );
     } catch (e) {
-      if (e?.code === "save_conflict") this.conflict(m);
-      else
+      if (e?.code === "save_conflict") {
+        // Keep the losing branch for recovery, but never promote it over
+        // the other device on the next reload simply because its clock is ahead.
+        try {
+          const here = this.read(m);
+          if (here && here.rev === this.local[m]) {
+            this.storage.setItem(
+              this.path(m) + ".conflict",
+              JSON.stringify(here),
+            );
+            this.storage.removeItem(this.path(m));
+          }
+        } catch {}
+        this.conflict(m);
+      } else
         this.status = this.local[m]
           ? "Device saved · sync pending"
           : "Save pending";
     } finally {
-      this.busy[m] = false;
+      delete this.busy[m];
     }
   }
 }
