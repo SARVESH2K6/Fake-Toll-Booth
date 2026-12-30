@@ -769,6 +769,11 @@ kbd {
     500 13px/1.18 Arial,
     sans-serif;
 }
+.item .shift {
+  display: block;
+  color: #a2ffd0;
+  margin-bottom: 3px;
+}
 .item b {
   color: #91ff7e;
   font-size: 14px;

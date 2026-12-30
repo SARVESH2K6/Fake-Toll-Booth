@@ -1,6 +1,6 @@
 import { lanes, fare } from "../config/upgrades.js";
 import { guests } from "../config/empire.js";
-import { onFare, escaped, visitor } from "./empire.js";
+import { onFare, escaped, visitor, cashiersWorking } from "./empire.js";
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 export const emit = (s, k, x = 0, z = 0, v = 0) =>
   s.events.push({ k, x, z, v });
@@ -69,6 +69,7 @@ function catches(s, c) {
 export function traffic(s, dt) {
   const e = s.emp;
   const n = lanes(s),
+    cashiers = cashiersWorking(s),
     warning = s.raid?.phase === "warning";
   for (let l = 0; l < Math.max(2, n); l++) {
     s.spawn[l] -= dt;
@@ -125,8 +126,7 @@ export function traffic(s, dt) {
         e?.event !== 5 &&
         s.guard <= 0 &&
         (!e || c.wait < c.max - (c.guest >= 0 ? 2.6 : 1.6)) &&
-        ((s.own.guard && c.l === 0) ||
-          (e && e.nap <= s.t && c.l > 0 && c.l <= e.crew[0]))
+        ((s.own.guard && c.l === 0) || (c.l > 0 && c.l <= cashiers))
       ) {
         collect(s, c);
         s.guard = e?.crew[0] ? 0.55 : 2;

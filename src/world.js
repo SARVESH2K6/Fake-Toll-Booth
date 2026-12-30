@@ -22,6 +22,7 @@ import { lever, switchPos } from "./game.js";
 import { rates, lanes, fare } from "../config/upgrades.js";
 import { routes } from "../config/empire.js";
 import { regions, hat } from "./regions.js";
+import { crew } from "./crew.js";
 
 function scenery(g, title) {
   let seed = 769;
@@ -416,6 +417,7 @@ export class World {
     this.env = scenery(g, false);
     this.region = regions(g);
     this.booth = booth(g, 4, 0);
+    this.crew = crew(g, this.booth.root);
     this.sign = sign(g, 2.8, 1.16, 0.86);
     this.sign.post.rotation.y = -0.12;
     this.sign.post.position.y = 0.39;
@@ -545,9 +547,13 @@ export class World {
         s.emp ? fare(s, { type: 0 }) : rates[s.level],
         routes[id][5],
       );
+      // Keep the cardboard sign clear of the artist in the left window.
+      const hasArtist = s.emp?.crew[4];
+      this.sign.post.position.x = hasArtist ? 2.38 : 2.8;
+      this.sign.post.scale.setScalar(hasArtist ? 0.74 : 0.86);
       this.sign.post.visible = !(
         me.z < 1.13 &&
-        Math.abs(me.x - 2.8) < 1.24 &&
+        Math.abs(me.x - this.sign.post.position.x) < 1.24 &&
         Math.cos(this.yaw) > 0
       );
       this.more(s);
@@ -659,6 +665,7 @@ export class World {
               1.2,
               v.type === 3 ? 2.85 : 1.72,
             );
+      this.crew(s, blocked, dt);
       this.booth.root.visible =
         !blocked(4, 0, 1.7, 3.7) &&
         !(

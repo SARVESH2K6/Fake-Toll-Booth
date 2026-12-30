@@ -9,10 +9,39 @@ import {
   badgeDefs,
   events,
 } from "../config/empire.js";
-import { canAdvance, contractLabel, costFor } from "./empire.js";
+import {
+  assignedCashiers,
+  onBreak,
+  canAdvance,
+  contractLabel,
+  costFor,
+} from "./empire.js";
 import { money } from "../config/upgrades.js";
 import { icon } from "./icons.js";
 const count = (o) => Object.keys(o).length;
+function shift(s, i) {
+  const e = s.emp;
+  if (s.hide && i !== 4) return "Undercover";
+  if ((i === 0 || i === 2) && onBreak(s)) return "On break · back soon";
+  if (i === 0) {
+    const n = assignedCashiers(s);
+    if (!n) return "Waiting for Lane 2 or the plaza";
+    if (e.event === 5) return "Blackout · collection paused";
+    if (n === 1)
+      return (
+        "Lane 2" + (e.crew[0] > 1 ? " · more lanes at the plaza" : " · on duty")
+      );
+    return "Lanes 2–" + (n + 1) + " · on duty";
+  }
+  return [
+    "",
+    "Roadside lookout",
+    "Left shoulder",
+    "Booth window",
+    "Booth window",
+    "By the shop",
+  ][i];
+}
 const pills = (entries) =>
   '<div class="pills">' +
   entries
@@ -69,7 +98,9 @@ export function career(s, tab, online) {
           i,
           pic,
           name + (lv ? " · " + lv + "/3" : ""),
-          info,
+          (id === "crew" && lv
+            ? '<strong class="shift">' + shift(s, i) + "</strong>"
+            : "") + info,
           locked
             ? "Locked"
             : lv === 3
@@ -78,6 +109,7 @@ export function career(s, tab, online) {
                 ? price + " ★"
                 : money(price),
           lv === 3 ||
+            s.raid?.phase === "inspection" ||
             locked ||
             price > (points ? e.points : s.cash) ||
             !s.started,
@@ -181,7 +213,7 @@ export function career(s, tab, online) {
   }
   if (tab === "Crew")
     html +=
-      "<h3>Employees · " +
+      "<h3>Crew roles · " +
       count(e.crew) +
       "/6</h3>" +
       group("crew", jobs, "person") +

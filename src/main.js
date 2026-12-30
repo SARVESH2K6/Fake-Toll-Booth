@@ -315,7 +315,13 @@ function refreshStore() {
     s.level +
     s.raid?.phase +
     (s.emp
-      ? JSON.stringify({ ...s.emp, clock: 0, ready: s.t >= s.emp.call })
+      ? JSON.stringify({
+          ...s.emp,
+          clock: 0,
+          ready: s.t >= s.emp.call,
+          hiding: s.hide,
+          onBreak: s.emp.nap > s.t,
+        })
       : "");
   if (k !== storeKey) {
     storeKey = k;

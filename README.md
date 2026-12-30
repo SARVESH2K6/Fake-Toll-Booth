@@ -4,9 +4,9 @@
 
 Start with one cone and a cardboard sign. Collect your first dollar, raise the toll, and turn a desert shoulder into a $15,000 Golden Mega-Plaza. When the siren sounds, pull the red lever. If you deployed spikes, someone needs to hit the violet switch too.
 
-## Empire preview · 0.2.0
+## Empire · 0.2.1
 
-The public link above points to the published game. This development branch adds the following modes.
+Choose a mode from the title screen.
 
 | Mode | Goal |
 | --- | --- |
@@ -18,6 +18,12 @@ The public link above points to the published game. This development branch adds
 | Cops vs Scammers | The first player is the inspector. Call surprise checks with E. The first side to five wins. |
 
 In Empire, try the $10 dial first. At a SWAT check, use the lever again to shred the receipts. When the detective asks for an alibi, look at your disguise and choose a matching answer with 1 or 2, a tap, or left and right on the D-pad. Spend earnings in Crew, claim daily and weekly stars in Career, and find missing drivers in Album. Solo prestige keeps badges, skills and the collection, grants four stars, and boosts future tolls by 20%.
+
+## Where to find the crew
+
+Open **Shop → Crew** for assignments and shift status. The cashier at the green counter collects in lane 2 once it opens. Two raises add counters for lanes 3 and 4 at the Golden Mega-Plaza. You or the cardboard guard handle lane 1. Blackouts pause automatic collections. Cashiers and mechanics nod off during breaks.
+
+Look for security on the approach road, the mechanic on the far left, the barista and disguise artist in the window, and the manager by the upgrade shop. The crew takes cover when you pull the lever. Your disguise artist stays to sell the story. Existing hires return automatically when you resume a save.
 
 ## Saves and controls
 

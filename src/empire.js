@@ -9,6 +9,13 @@ import {
   badgeDefs,
   contractTypes,
 } from "../config/empire.js";
+import { lanes } from "../config/upgrades.js";
+// The player (or cardboard guard) owns lane one. Staff start in lane two.
+export const assignedCashiers = (s) =>
+  Math.min(s.emp?.crew[0] || 0, lanes(s) - 1);
+export const onBreak = (s) => !!s.emp && s.emp.nap > s.t;
+export const cashiersWorking = (s) =>
+  !s.hide && !onBreak(s) && s.emp?.event !== 5 ? assignedCashiers(s) : 0;
 const tell = (s, v) => s.events.push({ k: "news", v });
 const random = (n) => Math.floor(Math.random() * n);
 const count = (o) => Object.keys(o).length;
@@ -248,8 +255,12 @@ export function empireAction(s, p, m) {
     if (s.cash < price) return;
     s.cash -= price;
   }
+  if (m.a === "crew") {
+    // A first hire late in a run used to trigger an overdue break immediately.
+    if (!count(e.crew)) e.staffTime = s.t + 190;
+    e.nap = 0;
+  }
   e[m.a][i] = level + 1;
-  if (m.a === "crew") e.nap = 0;
   tell(
     s,
     list[i][0] +
@@ -379,9 +390,9 @@ export function tickEmpire(s, dt) {
   badgeDefs.forEach(([, ok], i) => {
     if (!e.badges[i] && ok(e)) e.badges[i] = true;
   });
-  if (e.crew[2] && e.nap <= s.t && s.t - e.lastPay > 12 / e.crew[2]) {
+  if (e.crew[2] && !onBreak(s) && s.t - e.lastPay > 12 / e.crew[2]) {
     const i = s.cones.indexOf(false);
-    if (i >= 0 && i < (s.own.gold ? 4 : s.own.lane ? 2 : 1)) {
+    if (i >= 0 && i < lanes(s)) {
       s.cones[i] = true;
       e.lastPay = s.t;
     }

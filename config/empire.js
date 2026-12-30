@@ -42,7 +42,7 @@ export const ranks = [
 export const jobs = [
   [
     "Cashier",
-    "Collects from extra lanes. Each raise covers another lane.",
+    "Starts in lane 2. Raises staff lanes 3 and 4 at the plaza.",
     900,
   ],
   ["Security", "Adds two seconds of police warning per rank.", 1400],
