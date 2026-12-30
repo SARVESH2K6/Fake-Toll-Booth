@@ -7,6 +7,62 @@ import { icon } from "./icons.js";
 import { el, notify, fmt, hud, store, earned, clearTags } from "./ui.js";
 import { sound, start, mute } from "./audio.js";
 import { upgrades } from "../config/upgrades.js";
+import { movement, preferences } from "./controls.js";
+const settings = preferences();
+let manualLook = 0,
+  followTarget = null;
+function resetCamera() {
+  world.yaw = 0;
+  world.pitch = 0.26;
+  manualLook = performance.now();
+  followTarget = null;
+}
+function look(x, y) {
+  world.yaw -= x * settings.sensitivity * (settings.invertX ? -1 : 1);
+  world.pitch = clamp(
+    world.pitch - y * settings.sensitivity * (settings.invertY ? -1 : 1),
+    0.08,
+    1.06,
+  );
+  manualLook = performance.now();
+  followTarget = null;
+}
+function controlMenu() {
+  show(
+    "settings",
+    '<h2>Steering</h2><div class="controls">' +
+      [
+        ["reverse", "Swap left & right"],
+        ["invertX", "Invert look X"],
+        ["invertY", "Invert look Y"],
+        ["follow", "Follow behind mover"],
+      ]
+        .map(
+          ([k, l]) =>
+            '<label for="' +
+            k +
+            '">' +
+            l +
+            '</label><input type="checkbox" id="' +
+            k +
+            '" ' +
+            (settings[k] ? "checked" : "") +
+            ">",
+        )
+        .join("") +
+      '<label for="sensitivity">Sensitivity</label><input type="range" min=".4" max="2" step=".1" id="sensitivity" value="' +
+      settings.sensitivity +
+      '"></div><p>Move relative to the screen. C or right stick click resets the camera. Drag the scene to turn.</p><button data-act="center" class="yellow">Reset view</button><button data-act="resume" class="blue">Done</button>',
+  );
+  for (const input of modal.querySelectorAll("input"))
+    input.oninput = () => {
+      settings[input.id] =
+        input.type === "range" ? +input.value : input.checked;
+      try {
+        localStorage.setItem("ftb.controls", JSON.stringify(settings));
+      } catch {}
+    };
+}
 
 const canvas = el("game"),
   modal = el("modal"),
@@ -120,8 +176,7 @@ function enter() {
   el("title").hidden = true;
   el("shop").hidden = el("hud").hidden = false;
   keys.clear();
-  world.yaw = 0;
-  world.pitch = 0.26;
+  resetCamera();
   world.init();
 }
 async function connect(code) {
@@ -176,7 +231,7 @@ function help() {
       (playing
         ? '<button class="yellow" data-act="resume">Resume</button>'
         : "") +
-      '<div class="controls">Move<span>WASD / Arrows</span>Look around<span>Right drag</span>Jump<span>Space</span>Interact<span>E / Click</span>Shop<span>B</span>Sound<span>M</span></div>' +
+      '<button data-act="controls" class="blue">Steering & camera</button><div class="controls">Move<span>WASD / Arrows</span>Look around<span>Right drag · C resets</span>Jump<span>Space</span>Interact<span>E / Click</span>Shop<span>B</span>Sound<span>M</span></div>' +
       "<p>Stop cars and collect tolls. When the siren sounds, pull the red lever and retract any spikes at the violet switch.</p>" +
       (playing
         ? (session.room ? "<p>The room keeps playing.</p>" : "") +
@@ -315,6 +370,11 @@ overlay.onclick = (e) => {
   if (!b) return;
   if (b.dataset.buy) session.send({ a: "buy", id: b.dataset.buy });
   const act = b.dataset.act;
+  if (act === "controls") controlMenu();
+  if (act === "center") {
+    resetCamera();
+    close();
+  }
   if (act === "resume") close();
   if (act === "exit") exit();
   if (act === "restart" || act === "again") {
@@ -346,6 +406,7 @@ addEventListener("keydown", (e) => {
   )
     return;
   if (e.repeat) return;
+  if (e.code === "KeyC" && !dialog) resetCamera();
   if (e.code === "KeyM") toggleMute();
   if (e.code === "KeyB") shop();
   if (!playing || dialog) return;
@@ -378,8 +439,7 @@ canvas.onpointermove = (e) => {
   const dx = e.clientX - drag.x,
     dy = e.clientY - drag.y;
   if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
-  world.yaw -= dx * 0.006;
-  world.pitch = clamp(world.pitch - dy * 0.005, 0.08, 1.06);
+  look(dx * 0.006, dy * 0.005);
   drag.x = e.clientX;
   drag.y = e.clientY;
 };
@@ -400,18 +460,26 @@ stick.onpointermove = (e) => {
   const r = stick.getBoundingClientRect(),
     x = e.clientX - r.left - r.width / 2,
     z = e.clientY - r.top - r.height / 2,
-    d = Math.max(33, Math.hypot(x, z));
-  joy = [x / d, z / d];
+    radius = r.width * 0.29,
+    d = Math.max(radius, Math.hypot(x, z));
+  joy = Math.hypot(x, z) < radius * 0.09 ? [0, 0] : [x / d, z / d];
   stick.firstChild.style.transform =
-    "translate(" + joy[0] * 33 + "px," + joy[1] * 33 + "px)";
+    "translate(" + joy[0] * radius + "px," + joy[1] * radius + "px)";
 };
 stick.onlostpointercapture = () => {
   joy = [0, 0];
   stick.firstChild.style.transform = "";
 };
-let padDown = new Set();
+let padDown = new Set(),
+  canPad = true;
 function gamepad(dt) {
-  const pad = navigator.getGamepads?.()?.[0];
+  if (!canPad) return [0, 0];
+  let pad;
+  try {
+    pad = navigator.getGamepads?.()?.[0];
+  } catch {
+    canPad = false;
+  }
   if (!pad) return [0, 0];
   const b = pad.buttons,
     axis = (i) => (Math.abs(pad.axes[i]) > 0.17 ? pad.axes[i] : 0);
@@ -442,10 +510,10 @@ function gamepad(dt) {
     } else if (i === 0) jump();
     else if (i === 2) use();
     else if (i === 3) shop();
+    else if (i === 11) resetCamera();
   }
   if (!dialog && playing) {
-    world.yaw -= axis(2) * dt * 3;
-    world.pitch = clamp(world.pitch - axis(3) * dt * 2, 0.08, 1.06);
+    if (axis(2) || axis(3)) look(axis(2) * dt * 3, axis(3) * dt * 2);
   }
   return [axis(0), axis(1)];
 }
@@ -468,10 +536,16 @@ function frame(now) {
     const z = dialog
       ? 0
       : down("KeyS", "ArrowDown") - down("KeyW", "ArrowUp") + joy[1] + pad[1];
-    const c = Math.cos(world.yaw),
-      a = Math.sin(world.yaw);
+    if (settings.follow && !dialog && !drag && now - manualLook > 500) {
+      if (Math.hypot(x, z) > 0.2) followTarget = session.self.angle + Math.PI;
+      else if (followTarget !== null) {
+        const diff = followTarget - world.yaw;
+        world.yaw +=
+          Math.atan2(Math.sin(diff), Math.cos(diff)) * Math.min(dt * 4, 1);
+      }
+    }
     if (!dialog || session.room)
-      session.update(dt, x * c + z * a, z * c - x * a);
+      session.update(dt, ...movement(x, z, world.yaw, settings.reverse));
     const s = session.state;
     if (s.won && !s.endless) {
       if (dialog !== "win") victory(s);

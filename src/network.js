@@ -1,4 +1,5 @@
 import { create, addPlayer, action, step } from "./game.js";
+import { packet } from "./controls.js";
 export class Session {
   constructor(onEvent, onExit) {
     this.onEvent = onEvent;
@@ -75,12 +76,7 @@ export class Session {
       this.sendIn -= dt;
       if (this.sendIn <= 0) {
         this.sendIn = 0.045;
-        this.room.stream(
-          new Uint8Array([
-            128 + Math.round(127 * x),
-            128 + Math.round(127 * z),
-          ]),
-        );
+        this.room.stream(packet(x, z));
       }
     } else {
       action(this.state, this.self, { a: "move", x, z });

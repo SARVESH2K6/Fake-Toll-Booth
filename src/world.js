@@ -555,13 +555,20 @@ export class World {
       for (let i = 0; i < 12; i++) {
         const c = s.cars[i];
         let v = this.vehicles[i];
-        if (v && (!c.live || v.id !== c.id)) {
+        if (
+          v &&
+          (!c.live || v.id !== c.id || v.type !== c.type || v.l !== c.l)
+        ) {
           v.root.visible = false;
           v.used = false;
           this.vehicles[i] = v = null;
         }
         if (!c.live) continue;
-        if (!v) this.vehicles[i] = v = this.acquire(c);
+        if (!v)
+          this.vehicles[i] = v = Object.assign(this.acquire(c), {
+            type: c.type,
+            l: c.l,
+          });
         v.root.position.z +=
           (c.z - v.root.position.z) * (1 - Math.exp(-dt * 22));
         v.update(c, t, dt);
@@ -591,11 +598,35 @@ export class World {
       );
       cam.rotation.order = "YXZ";
       cam.rotation.set(-this.pitch, this.yaw, 0);
-      this.booth.root.visible = !(
-        Math.abs(cam.position.x - 4) < 2.2 &&
-        Math.abs(cam.position.z) < 2.6 &&
-        cam.position.y < 4.6
-      );
+      // Keep the player visible when the camera swings behind tall props.
+      const blocked = (x, z, w, h) => {
+        const dx = x - p.x,
+          dz = z - p.z,
+          a = Math.sin(this.yaw),
+          b = Math.cos(this.yaw),
+          along = dx * a + dz * b;
+        return (
+          along > 0.55 &&
+          along < dist + 1 &&
+          Math.abs(dx * b - dz * a) < w &&
+          p.y + 0.85 + along * Math.tan(this.pitch) < h
+        );
+      };
+      for (const v of this.vehicles)
+        if (v)
+          v.root.visible = !blocked(
+            v.root.position.x,
+            v.root.position.z,
+            1.2,
+            v.type === 3 ? 2.85 : 1.72,
+          );
+      this.booth.root.visible =
+        !blocked(4, 0, 1.7, 3.7) &&
+        !(
+          Math.abs(cam.position.x - 4) < 2.2 &&
+          Math.abs(cam.position.z) < 2.6 &&
+          cam.position.y < 4.6
+        );
     }
     cam.updateProjectionMatrix();
     this.sky.position.copy(cam.position);
