@@ -17,14 +17,16 @@
     <main id="title">
       <h1 id="logo" aria-label="Fake Toll Booth"></h1>
       <div class="play">
-        <button id="solo" class="big yellow">
-          <i data-icon="play"></i>Play Solo
-        </button>
+        <div class="pair modes">
+          <button id="solo" class="yellow"><i data-icon="play"></i>Classic</button>
+          <button id="empire" class="mint"><i data-icon="crown"></i>Empire</button>
+        </div>
         <div class="pair">
           <button id="host" class="blue"><i data-icon="group"></i>Host</button
           ><button id="join" class="blue"><i data-icon="join"></i>Join</button>
         </div>
-        <div class="sub"><i data-icon="group"></i>1–4 Player Co-op</div>
+        <button id="more" class="dark">Challenges &amp; scores</button>
+        <div class="sub" id="saveHint">Solo · 1–4 player co-op</div>
       </div>
     </main>
     <div id="hud" hidden>
@@ -43,6 +45,7 @@
       </section>
       <button id="room" class="dark"></button>
       <div id="raid" hidden></div>
+      <div id="alibi" hidden></div>
       <div id="prompt" hidden></div>
       <div id="touch">
         <div id="joystick"><span></span></div>

@@ -1,4 +1,5 @@
 import { World } from "./world.js";
+import { modes, routes } from "../config/empire.js";
 import { Saves } from "./saves.js";
 import { Session } from "./network.js";
 import { context } from "./game.js";
@@ -36,7 +37,7 @@ function controlMenu() {
         ["reverse", "Swap left & right"],
         ["invertX", "Invert look X"],
         ["invertY", "Invert look Y"],
-        ["follow", "Follow behind mover"],
+        ["follow", "Face travel direction on stop"],
       ]
         .map(
           ([k, l]) =>
@@ -98,11 +99,26 @@ try {
   storage = localStorage;
 } catch {}
 const saves = new Saves(window.patch, storage, notify);
+function showSaves() {
+  const labels = ["classic", "empire"]
+    .filter((m) => saves.data[m])
+    .map((m) => modes[m][0]);
+  el("saveHint").textContent = labels.length
+    ? "Resume · " + labels.join(" / ")
+    : "Solo · 1–4 player co-op";
+}
+saves.ready.then(showSaves);
 let localIn = 0,
   cloudIn = 0;
 function checkpoint(sync = true) {
-  if (playing && !session.room && session.state)
-    return saves.save(session.state, sync);
+  if (playing && !session.room && session.state) {
+    const pending = saves.save(session.state, sync);
+    if (pending)
+      pending.then(() => {
+        if (el("saved")) el("saved").textContent = saves.status;
+      });
+    return pending;
+  }
 }
 addEventListener("pagehide", () => checkpoint());
 document.addEventListener("visibilitychange", () => {
@@ -115,6 +131,8 @@ window.patch?.addEventListener?.("playerchange", () => {
   }
 });
 function event(e) {
+  if (e.k === "news") notify(e.v);
+  if (e.k === "sweep") world.sweep = 1.3;
   sound(e.k, e.v);
   if (["cash", "gold", "tip"].includes(e.k)) earned(world, e);
   if (
@@ -160,6 +178,7 @@ function close() {
 }
 function show(id, html) {
   close();
+  notify("");
   keys.clear();
   drag = null;
   joy = [0, 0];
@@ -177,6 +196,7 @@ function show(id, html) {
 }
 function exit(message = "") {
   checkpoint();
+  showSaves();
   close();
   session.leave();
   playing = false;
@@ -202,13 +222,13 @@ function enter() {
   resetCamera();
   world.init();
 }
-async function connect(code) {
+async function connect(code, mode) {
   if (connecting) return;
   connecting = true;
   show("wait", "<h2>Connecting…</h2><p>Opening a Patch room</p>");
   modal.querySelector(".close").hidden = true;
   try {
-    await session.online(code);
+    await session.online(code, mode);
     enter();
   } catch (e) {
     session.leave();
@@ -274,6 +294,7 @@ function help() {
         : '<button class="yellow" data-act="resume">Got it</button>'),
   );
 }
+let tab = "Booth";
 function shop() {
   if (!playing || (dialog && dialog !== "store")) return;
   if (dialog === "store") {
@@ -281,15 +302,24 @@ function shop() {
     return;
   }
 
+  tab = "Booth";
   show("store", "");
   refreshStore();
 }
 function refreshStore() {
   const s = session.state;
-  const k = s.cash + JSON.stringify(s.own) + s.level + s.raid?.phase;
+  const k =
+    tab +
+    s.cash +
+    JSON.stringify(s.own) +
+    s.level +
+    s.raid?.phase +
+    (s.emp
+      ? JSON.stringify({ ...s.emp, clock: 0, ready: s.t >= s.emp.call })
+      : "");
   if (k !== storeKey) {
     storeKey = k;
-    store(s);
+    store(s, tab, !!session.room);
   }
 }
 function fireworks() {
@@ -323,24 +353,39 @@ function fireworks() {
   }
 }
 function victory(s) {
+  checkpoint();
   notify("");
   show(
     "win",
-    '<h2>Golden Mega-Plaza!</h2><div class="time">' +
+    '<h2></h2><div class="time">' +
       fmt(s.won) +
       '</div><div class="stats"><div><strong>' +
       s.paid +
       "</strong>Cars scammed</div><div><strong>" +
       s.fooled +
-      '</strong>Cops fooled</div></div><button class="yellow" data-act="endless">Continue Endless Mode</button><button class="blue" data-act="again">Play Again</button>',
+      "</strong>Cops fooled</div></div>" +
+      (["classic", "empire"].includes(s.mode)
+        ? '<button class="yellow" data-act="endless">Keep playing</button>'
+        : "") +
+      (s.emp?.finished && !session.room
+        ? '<button data-act="prestige" class="blue">Prestige · +20% future fares</button>'
+        : "") +
+      '<button class="blue" data-act="again">Play Again</button><button class="dark" data-act="exit">Title</button>',
   );
+  modal.querySelector("h2").textContent = s.result || "Golden Mega-Plaza!";
+  if (s.mode === "wars")
+    modal.querySelector(".stats").textContent = s.players
+      .map((p) => p.name + " $" + p.score)
+      .join("  ·  ");
 }
 function use() {
   if (dialog || !playing || !session.self) return;
   const a = context(session.state, session.self);
   if (a?.id === "shop") shop();
-  else if (a) session.send({ a: "use", target: a.id, car: a.car?.id });
-  else
+  else if (a) {
+    session.send({ a: "use", target: a.id, car: a.car?.id });
+    if (!session.room) checkpoint(false);
+  } else
     notify(
       session.state.started
         ? "Move closer to a car, lever or switch."
@@ -366,9 +411,85 @@ async function solo(mode) {
   enter();
   sound("place");
   if (saved) notify("Welcome back! Your cone missed you.");
+  else if (mode !== "classic") notify(modes[mode][1]);
 }
 el("solo").onclick = () => solo("classic");
-el("host").onclick = () => connect();
+el("empire").onclick = () => solo("empire");
+function choices(host) {
+  if (host && !window.patch?.rooms) {
+    show(
+      "modes",
+      '<h2>Offline preview</h2><p>Rooms require the Patch version. Play Classic, Empire or either solo challenge here.</p><button data-act="resume" class="yellow">Got it</button>',
+    );
+    return;
+  }
+  const ids = host
+    ? ["classic", "empire", "wars", "cops", "rush", "bankrupt"]
+    : ["rush", "bankrupt"];
+  show(
+    "modes",
+    "<h2>" +
+      (host ? "Host a room" : "Challenges") +
+      "</h2>" +
+      ids
+        .map(
+          (k) =>
+            '<button class="blue choice" data-' +
+            (host ? "host" : "solo") +
+            '="' +
+            k +
+            '">' +
+            modes[k][0] +
+            "<small>" +
+            modes[k][1] +
+            "</small></button>",
+        )
+        .join("") +
+      (host
+        ? "<p>Empire rooms stay open for 24 hours when empty. Signed-in hosts resume their co-op campaign in the newest room. Solo saves are separate.</p>"
+        : '<button class="yellow" data-act="scores">Tycoon Wars · Top 10</button><p>Host a room for Tycoon Wars or Cops vs Scammers.</p>'),
+  );
+  if (host)
+    window.patch?.saves
+      ?.get("booth_room_v1")
+      .then((r) => {
+        if (
+          r?.code &&
+          Date.now() - r.time < 86400000 &&
+          dialog === "modes" &&
+          modal.querySelector("[data-host]")
+        ) {
+          const button = document.createElement("button");
+          button.className = "yellow";
+          button.textContent = "Rejoin Empire · " + r.code;
+          button.onclick = () => connect(r.code);
+          modal.querySelector("h2").after(button);
+        }
+      })
+      .catch(() => {});
+}
+el("host").onclick = () => choices(true);
+el("more").onclick = () => choices(false);
+el("alibi").onclick = (e) => {
+  if (e.target.dataset.answer)
+    session.send({ a: "answer", id: +e.target.dataset.answer });
+};
+async function scores() {
+  show("scores", "<h2>Tycoon Wars</h2><p>Checking the till…</p>");
+  try {
+    const list = await window.patch.shared.get("tycoon_top_v1");
+    if (dialog === "scores")
+      modal.querySelector("p").textContent = list?.length
+        ? list
+            .map((p, i) => i + 1 + ". " + p.name + " · $" + p.score)
+            .join("\n")
+        : "No finishes yet. Host a race with a friend!";
+  } catch {
+    if (dialog === "scores")
+      modal.querySelector("p").textContent =
+        "Play on Patch to see room scores.";
+  }
+}
 el("join").onclick = () => joinView();
 el("mute").onclick = toggleMute;
 el("shop").onclick = shop;
@@ -401,8 +522,38 @@ overlay.onclick = (e) => {
   )
     close();
   if (!b) return;
-  if (b.dataset.buy) session.send({ a: "buy", id: b.dataset.buy });
+  if (b.dataset.host) return connect(null, b.dataset.host);
+  if (b.dataset.solo) return solo(b.dataset.solo);
+  if (b.dataset.tab) {
+    tab = b.dataset.tab;
+    modal.scrollTop = 0;
+    refreshStore();
+    return;
+  }
+  if (b.dataset.cmd) {
+    session.send({ a: b.dataset.cmd, id: +b.dataset.id });
+    checkpoint(false);
+    if (["route", "invite"].includes(b.dataset.cmd)) close();
+    return;
+  }
+  if (b.dataset.buy) {
+    session.send({ a: "buy", id: b.dataset.buy });
+    checkpoint(false);
+  }
   const act = b.dataset.act;
+  if (act === "scores") scores();
+  if (act === "prestige") {
+    show(
+      "confirm",
+      '<h2>Another franchise?</h2><p>Start over with your stars, skills, badges and collection. Earn 20% more per toll.</p><button data-act="resume" class="yellow">Cancel</button><button data-act="franchise" class="blue">Start franchise</button>',
+    );
+    return;
+  }
+  if (act === "franchise") {
+    session.send({ a: "prestige" });
+    enter();
+    checkpoint();
+  }
   if (act === "save")
     Promise.resolve(checkpoint()).then(() => {
       if (el("saved")) el("saved").textContent = saves.status || "Save pending";
@@ -438,6 +589,7 @@ overlay.onclick = (e) => {
   }
   if (act === "endless") {
     session.send({ a: "endless" });
+    checkpoint();
     close();
   }
 };
@@ -457,6 +609,8 @@ addEventListener("keydown", (e) => {
   )
     return;
   if (e.repeat) return;
+  if (!dialog && !el("alibi").hidden && ["Digit1", "Digit2"].includes(e.code))
+    el("alibi").children[Number(e.code.slice(-1)) - 1]?.click();
   if (e.code === "KeyC" && !dialog) resetCamera();
   if (e.code === "KeyM") toggleMute();
   if (e.code === "KeyB") shop();
@@ -546,7 +700,7 @@ function gamepad(dt) {
     else if (dialog || !playing) {
       const nodes = [
         ...(dialog ? modal : el("title")).querySelectorAll(
-          "button:not(:disabled)",
+          "button:not(:disabled),input",
         ),
       ];
       if (i === 0)
@@ -558,7 +712,9 @@ function gamepad(dt) {
             nodes.length) %
             nodes.length
         ]?.focus();
-    } else if (i === 0) jump();
+    } else if (!el("alibi").hidden && (i === 14 || i === 15))
+      el("alibi").children[i - 14]?.click();
+    else if (i === 0) jump();
     else if (i === 2) use();
     else if (i === 3) shop();
     else if (i === 11) resetCamera();
@@ -608,7 +764,7 @@ function frame(now) {
       }
     }
     if (s.won && !s.endless) {
-      if (dialog !== "win") victory(s);
+      if (dialog !== "win" && dialog !== "confirm") victory(s);
       if (t - lastWin > 0.71) {
         fireworks();
         world.burst("win", session.self.x, session.self.z - 3);

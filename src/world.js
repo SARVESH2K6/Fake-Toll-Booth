@@ -19,7 +19,9 @@ import {
 } from "./art.js";
 import { booth, arm, car, control, extras, palette } from "./models.js";
 import { lever, switchPos } from "./game.js";
-import { rates, lanes } from "../config/upgrades.js";
+import { rates, lanes, fare } from "../config/upgrades.js";
+import { routes } from "../config/empire.js";
+import { regions, hat } from "./regions.js";
 
 function scenery(g, title) {
   let seed = 769;
@@ -217,7 +219,8 @@ function scenery(g, title) {
   }
   bake(posts, false);
   roads[1].visible = false;
-  return (t, gold) => {
+  return (t, gold, id = 0) => {
+    sand.visible = mountains.visible = props.visible = !id;
     clouds.position.x = Math.sin(t * 0.036) * 6;
     roads[1].visible = !!gold;
     posts.visible = !gold;
@@ -344,15 +347,17 @@ export class World {
       scene,
       new T.SphereGeometry(268, 32, 24),
       new T.ShaderMaterial({
+        uniforms: { night: { value: 0 } },
         side: T.BackSide,
         depthWrite: false,
         vertexShader:
           "varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-        fragmentShader: `varying vec3 dir;void main(){
+        fragmentShader: `uniform float night;varying vec3 dir;void main(){
     vec3 p=normalize(dir);
     vec3 c=mix(vec3(.98,.856,.608),vec3(.119,.695,1.),smoothstep(-.05,.155,p.y));
     c=mix(c,vec3(.012,.252,.896),smoothstep(.11,.443,p.y));
     c+=vec3(.54,.35,.16)*pow(max(dot(p,normalize(vec3(-.44,.312,-1.))),0.),38.);
+    c=mix(c,mix(vec3(.25,.144,.38),vec3(.014,.042,.176),smoothstep(-.03,.28,p.y)),night);
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
    }`,
@@ -409,6 +414,7 @@ export class World {
     if (this.env) return;
     const g = this.stage;
     this.env = scenery(g, false);
+    this.region = regions(g);
     this.booth = booth(g, 4, 0);
     this.sign = sign(g, 2.8, 1.16, 0.86);
     this.sign.post.rotation.y = -0.12;
@@ -419,6 +425,7 @@ export class World {
     this.more = extras(g);
     for (let i = 0; i < 4; i++) {
       const model = person(g, i);
+      model.dress = hat(model.head);
       model.shadow = blob(g, 0, 0, 1.76, 1.265);
       this.players.push(model);
     }
@@ -493,6 +500,24 @@ export class World {
   }
   draw(s, me, t, dt) {
     const cam = this.camera;
+    const id = s?.emp?.world || 0,
+      rain = s?.emp?.event === 1;
+    const night = s?.emp
+      ? Math.max(
+          id === 5 ? 0.84 : 0,
+          s.emp.event === 5 ? 0.98 : 0,
+          rain ? 0.5 : 0,
+          Math.max(0, -Math.cos(s.t * 0.01745)) * 0.89,
+        )
+      : 0;
+    this.sky.material.uniforms.night.value = night;
+    this.sun.intensity =
+      2.16 - night * 1.36 + (rain && s.t % 9 < 0.16 ? 1.8 : 0);
+    this.sun.color.setHex(0xfff1d5).lerp(new T.Color(0x86afff), night);
+    this.scene.fog.color
+      .setHex(id === 2 ? 0xd9f3ff : 0xffebc6)
+      .lerp(new T.Color(0x51477e), night);
+    this.scene.fog.density = rain ? 0.028 : id === 2 ? 0.018 : 0.0103;
     this.title.visible = !me;
     this.stage.visible = !!me;
     if (!me) {
@@ -512,9 +537,14 @@ export class World {
       cam.rotation.set(narrow ? 0.106 : -0.098, 0, 0);
     } else {
       this.init();
-      this.env(t, s.own.gold);
+      this.env(t, s.own.gold, id);
+      this.region(s, t, dt);
       this.booth.update(s, t);
-      this.sign.update(s.flip, rates[s.level]);
+      this.sign.update(
+        s.flip,
+        s.emp ? fare(s, { type: 0 }) : rates[s.level],
+        routes[id][5],
+      );
       this.sign.post.visible = !(
         me.z < 1.13 &&
         Math.abs(me.x - 2.8) < 1.24 &&
@@ -528,6 +558,7 @@ export class World {
       for (const m of this.players) m.root.visible = m.shadow.visible = false;
       for (const p of s.players) {
         const m = this.players[p.slot];
+        m.dress(s.emp?.suit || 0);
         m.root.visible = m.shadow.visible = true;
         if (m.id !== p.id || Math.abs(p.z - m.root.position.z) > 5) {
           m.root.position.set(p.x, p.y, p.z);
@@ -571,7 +602,8 @@ export class World {
           });
         v.root.position.z +=
           (c.z - v.root.position.z) * (1 - Math.exp(-dt * 22));
-        v.update(c, t, dt);
+        v.update(c, t, dt, night, s.raid?.kind);
+        v.airborne = c.type === 4 && s.raid?.kind === 3;
       }
       for (const a of this.bits) {
         if (a.life <= 0) continue;
@@ -588,6 +620,11 @@ export class World {
       }
       const p = this.players[me.slot].root.position;
       cam.fov = cam.aspect < 1 ? 69 : 53;
+      if (this.sweep > 0) {
+        this.sweep = Math.max(0, this.sweep - dt);
+        if (!s.raid && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+          cam.fov += Math.sin((this.sweep * Math.PI) / 1.3) * 7;
+      }
       const radius = cam.aspect < 1 ? 7.65 : 6.28,
         dist = radius * Math.cos(this.pitch);
       this.shake = Math.max(0, this.shake - dt);
@@ -614,12 +651,14 @@ export class World {
       };
       for (const v of this.vehicles)
         if (v)
-          v.root.visible = !blocked(
-            v.root.position.x,
-            v.root.position.z,
-            1.2,
-            v.type === 3 ? 2.85 : 1.72,
-          );
+          v.root.visible =
+            !v.airborne &&
+            !blocked(
+              v.root.position.x,
+              v.root.position.z,
+              1.2,
+              v.type === 3 ? 2.85 : 1.72,
+            );
       this.booth.root.visible =
         !blocked(4, 0, 1.7, 3.7) &&
         !(

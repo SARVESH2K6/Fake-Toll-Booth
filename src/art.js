@@ -216,16 +216,18 @@ export function sign(g, x, z, scale = 1) {
   const front = panel(board, 1.62, 1.18, 0, 0, 0.047, (c, w, h) =>
     cardboard(c, w, h, 1),
   );
-  const back = panel(board, 1.62, 1.18, 0, 0, -0.047, (c, w, h) => {
+  let disguise = "LEMONADE";
+  const paintCover = (c, w, h) => {
     c.fillStyle = "#fff297";
     c.fillRect(0, 0, w, h);
-    for (const [i, s] of ["TOTALLY NORMAL", "LEMONADE", "$1"].entries()) {
+    for (const [i, s] of ["TOTALLY NORMAL", disguise, "$1"].entries()) {
       c.fillStyle = i === 1 ? "#147b57" : "#402032";
       c.textAlign = "center";
       c.font = "900 " + [70, 138, 196][i] + "px Arial Black, Arial";
       c.fillText(s, w / 2, [126, 300, 485][i], w * 0.93);
     }
-  });
+  };
+  const back = panel(board, 1.62, 1.18, 0, 0, -0.047, paintCover);
   back.rotation.y = Math.PI;
   for (const i of [-1, 1]) {
     box(
@@ -244,7 +246,17 @@ export function sign(g, x, z, scale = 1) {
   let fee = 1;
   return {
     post,
-    update(f, t) {
+    update(f, t, cover = "LEMONADE") {
+      if (cover !== disguise) {
+        disguise = cover;
+        const tex = back.material.map;
+        paintCover(
+          tex.image.getContext("2d"),
+          tex.image.width,
+          tex.image.height,
+        );
+        tex.needsUpdate = true;
+      }
       pivot.rotation.y = f * Math.PI;
       if (t !== fee) {
         const tex = front.material.map;

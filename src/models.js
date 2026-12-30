@@ -1,5 +1,6 @@
 import {
   T,
+  paint,
   group,
   box,
   cyl,
@@ -17,6 +18,7 @@ import {
   cone,
   person,
 } from "./art.js";
+import { routes } from "../config/empire.js";
 export const palette = [
   0xffb400, 0x11c9c4, 0xff475c, 0x698199, 0xffffff, 0x4998ff, 0xacf24d,
   0xcc61ff,
@@ -236,25 +238,120 @@ export function car(g, type, color = palette[type]) {
     );
   }
   bake(frame);
+  const brows = group(seat);
+  for (const i of [-1, 1])
+    box(brows, ink, 0.119, 0.035, 0.038, i * 0.092, 0.428, 0.58).rotation.z =
+      i * 0.42;
+  bake(brows, false);
+  const accent = group(root, 0, top + 0.16, 0);
+  const cap = box(accent, yellow, 1.08, 0.26, 0.47, 0, 0.03, 0, 0.047);
+  // Reuse the roof props when a pooled vehicle gets a new passenger.
+  const saucer = group(accent),
+    medical = group(accent),
+    wedding = group(accent),
+    ears = group(accent);
+  cyl(saucer, 0x7363e2, 0.64, 1.25, 0.34, 0, 0.03, 0, 10);
+  orb(saucer, 0x44f6d9, 0.47, 0.38, 0.47, 0, 0.2, 0);
+  box(medical, cream, 0.96, 0.62, 0.25, 0, 0.18, 0, 0.05);
+  box(medical, red, 0.45, 0.15, 0.26, 0, 0.18, 0);
+  box(medical, red, 0.15, 0.45, 0.26, 0, 0.18, 0);
+  for (const side of [-1, 1]) {
+    box(
+      wedding,
+      0xff3f68,
+      0.4,
+      0.62,
+      0.22,
+      side * 0.12,
+      0.19,
+      0,
+      0.12,
+    ).rotation.z = -side * 0.68;
+    cyl(ears, cream, 0, 0.155, 0.49, side * 0.56, 0.17, 0, 5).rotation.z =
+      -side * 0.41;
+  }
+  for (const g of [saucer, medical, wedding, ears]) bake(g, false);
+  const lamps = group(root),
+    rear = group(root);
+  for (const i of [-1, 1]) {
+    box(
+      lamps,
+      new T.MeshBasicMaterial({ color: 0xfffbb4 }),
+      0.41,
+      0.225,
+      0.09,
+      i * 0.742,
+      h - 0.151,
+      1.99,
+    );
+    box(
+      rear,
+      new T.MeshBasicMaterial({ color: 0xff322b }),
+      0.45,
+      0.19,
+      0.08,
+      i * 0.674,
+      h - 0.16,
+      -1.99,
+    );
+  }
   blob(root, 0, 0, 3.45, 6, 0.64);
   return {
     root,
-    update(c, t, dt) {
+    update(c, t, dt, night = 0, kind = 0) {
       const waiting = c.mode === "wait",
         angry = waiting && c.wait < c.max * 0.5;
       pane.scale.y +=
         ((waiting ? 0.03 : 1) - pane.scale.y) * Math.min(1, dt * 7);
       pane.position.y = 0.035 + 0.307 * pane.scale.y;
       hand.visible = angry;
+      brows.visible = angry;
+      accent.visible = c.guest >= 0 || (cop && kind === 6);
+      if (accent.visible) {
+        saucer.visible = c.guest === 8;
+        medical.visible = c.guest === 3;
+        wedding.visible = c.guest === 5;
+        ears.visible = [13, 19].includes(c.guest);
+        cap.visible =
+          !saucer.visible &&
+          !medical.visible &&
+          !wedding.visible &&
+          !ears.visible;
+        cap.material = paint(
+          cop
+            ? 0x33ffff
+            : [3, 9].includes(c.guest)
+              ? red
+              : [8, 28, 29].includes(c.guest)
+                ? 0x00e8ff
+                : c.guest === 5
+                  ? cream
+                  : yellow,
+        );
+        cap.scale.x = [2, 8, 15, 18].includes(c.guest) ? 1.8 : 1;
+        accent.rotation.y = c.guest === 8 ? t * 3 : 0;
+      }
+      lamps.visible = night > 0.25;
+      rear.visible = waiting;
+      root.position.y =
+        0.013 +
+        ([8, 29].includes(c.guest) || (cop && kind === 6)
+          ? 0.54 + 0.09 * Math.sin(t * 3)
+          : 0);
+      frame.position.y = waiting ? 0 : 0.02 * Math.sin(t * 16 + c.id);
+      root.rotation.y =
+        (cop && [1, 6].includes(kind) ? Math.PI : 0) +
+        (c.mode === "ram" ? 0.12 * Math.sin(t * 6) : 0);
       hand.rotation.z = Math.sin(t * 15) * 0.75;
       frame.rotation.x =
         waiting && c.max - c.wait < 0.34
           ? 0.057 * Math.sin((c.max - c.wait) * 18)
           : 0;
       lights.forEach(({ lamp, light }, i) => {
+        lamp.visible = kind !== 2;
         const on = Math.floor(t * 8) % 2 === i;
         lamp.material.emissiveIntensity = on ? 2 : 0.08;
-        light.intensity = on ? 14 : 0;
+        light.intensity = on && kind !== 2 ? 14 : 0;
       });
     },
   };
@@ -341,6 +438,37 @@ export function booth(g, x, z) {
     1.054,
     lettering("LEMONADE", "#ffda37", "#13552e"),
   );
+  const covers = routes.map((r, i) =>
+    i
+      ? panel(
+          root,
+          2,
+          0.636,
+          0,
+          0.77,
+          1.054,
+          lettering(
+            r[5],
+            ["", "#de342b", "#1483bb", "#009361", "#eeeeff", "#9e309a"][i],
+            i === 4 ? "#2355a1" : "#ffffff",
+          ),
+          384,
+        )
+      : lemons,
+  );
+  const planks = group(root);
+  for (let j = 0; j < 4; j++)
+    box(
+      planks,
+      j % 2 ? 0xc77943 : 0xdd9052,
+      2.38,
+      0.26,
+      0.05,
+      0,
+      0.391 + j * 0.277,
+      1.02,
+    );
+  bake(planks);
   const coffee = group(root, 1.24, 0, 0.6);
   box(coffee, 0x6e4231, 1.02, 1.27, 0.88, 0.404, 0.65, 0);
   panel(
@@ -362,7 +490,10 @@ export function booth(g, x, z) {
     update(s, t) {
       const f = s.flip;
       badge.visible = f < 0.5;
-      lemons.visible = f >= 0.5;
+      covers.forEach((item, i) => {
+        item.visible = i === (s.emp?.world || 0) && f >= 0.5;
+      });
+      planks.visible = s.emp?.rank >= 1 && !s.own.gold;
       root.scale.y = 1 - 0.111 * Math.sin(Math.PI * 2 * f);
       root.scale.x = 1 + 0.097 * Math.sin(Math.PI * 2 * f);
       u.visible = f > 0.02;
