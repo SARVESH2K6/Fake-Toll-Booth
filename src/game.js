@@ -4,8 +4,9 @@ export const lever = [3.54, 1.83],
   switchPos = [5.09, 1.8],
   kiosk = [6.7, 1.1];
 export const distance = (p, x, z) => Math.hypot(p.x - x, p.z - z);
-export function create() {
+export function create(mode = "classic") {
   const s = {
+    mode,
     cash: 0,
     earned: 0,
     paid: 0,

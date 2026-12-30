@@ -14,9 +14,9 @@ export class Session {
   get host() {
     return !this.room || this.room.isHost;
   }
-  solo() {
+  solo(mode = "classic", restored = null) {
     this.id = "solo";
-    this.state = create();
+    this.state = restored || create(mode);
     addPlayer(this.state, this.id, "You");
   }
   async online(code) {
@@ -61,7 +61,7 @@ export class Session {
   send(m) {
     if (this.room) this.room.send(m);
     else if (this.state) {
-      if (m.a === "reset") this.solo();
+      if (m.a === "reset") this.solo(this.state.mode);
       else action(this.state, this.self, m);
       this.flush();
     }

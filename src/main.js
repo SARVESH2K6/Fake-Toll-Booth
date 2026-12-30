@@ -1,4 +1,5 @@
 import { World } from "./world.js";
+import { Saves } from "./saves.js";
 import { Session } from "./network.js";
 import { context } from "./game.js";
 import { clamp } from "./traffic.js";
@@ -92,6 +93,27 @@ function audioUI() {
   el("mute").setAttribute("aria-label", muted ? "Unmute" : "Mute");
 }
 audioUI();
+let storage;
+try {
+  storage = localStorage;
+} catch {}
+const saves = new Saves(window.patch, storage, notify);
+let localIn = 0,
+  cloudIn = 0;
+function checkpoint(sync = true) {
+  if (playing && !session.room && session.state)
+    return saves.save(session.state, sync);
+}
+addEventListener("pagehide", () => checkpoint());
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) checkpoint();
+});
+window.patch?.addEventListener?.("playerchange", () => {
+  if ((window.patch.player?.id || "guest") !== saves.id) {
+    saves.stopped = true;
+    notify("Account changed. Reload before continuing.");
+  }
+});
 function event(e) {
   sound(e.k, e.v);
   if (["cash", "gold", "tip"].includes(e.k)) earned(world, e);
@@ -154,6 +176,7 @@ function show(id, html) {
     ?.focus({ preventScroll: true });
 }
 function exit(message = "") {
+  checkpoint();
   close();
   session.leave();
   playing = false;
@@ -223,6 +246,7 @@ function help() {
     close();
     return;
   }
+  checkpoint();
   show(
     "help",
     "<h2>" +
@@ -234,7 +258,11 @@ function help() {
       '<button data-act="controls" class="blue">Steering & camera</button><div class="controls">Move<span>WASD / Arrows</span>Look around<span>Right drag · C resets</span>Jump<span>Space</span>Interact<span>E / Click</span>Shop<span>B</span>Sound<span>M</span></div>' +
       "<p>Stop cars and collect tolls. When the siren sounds, pull the red lever and retract any spikes at the violet switch.</p>" +
       (playing
-        ? (session.room ? "<p>The room keeps playing.</p>" : "") +
+        ? (session.room
+            ? "<p>The room keeps playing.</p>"
+            : '<p id="saved">' +
+              (saves.status || "Auto-save on") +
+              '</p><button class="blue" data-act="save">Save now</button>') +
           (session.host
             ? '<button class="blue" data-act="restart">Restart' +
               (session.room ? " room" : "") +
@@ -330,11 +358,16 @@ function toggleMute() {
   } catch {}
   sound("place");
 }
-el("solo").onclick = () => {
-  session.solo();
+async function solo(mode) {
+  await saves.ready;
+  if (playing || connecting) return;
+  const saved = saves.resume(mode);
+  session.solo(mode, saved);
   enter();
   sound("place");
-};
+  if (saved) notify("Welcome back! Your cone missed you.");
+}
+el("solo").onclick = () => solo("classic");
 el("host").onclick = () => connect();
 el("join").onclick = () => joinView();
 el("mute").onclick = toggleMute;
@@ -370,6 +403,23 @@ overlay.onclick = (e) => {
   if (!b) return;
   if (b.dataset.buy) session.send({ a: "buy", id: b.dataset.buy });
   const act = b.dataset.act;
+  if (act === "save")
+    Promise.resolve(checkpoint()).then(() => {
+      if (el("saved")) el("saved").textContent = saves.status || "Save pending";
+    });
+  if (act === "restart" || act === "again") {
+    if (!session.host) {
+      exit();
+      return;
+    }
+    show(
+      "confirm",
+      "<h2>Start over?</h2><p>This replaces the current " +
+        (session.room ? "room run" : "save in this mode") +
+        '.</p><button data-act="resume" class="yellow">Keep playing</button><button data-act="reset" class="coral">Start fresh</button>',
+    );
+    return;
+  }
   if (act === "controls") controlMenu();
   if (act === "center") {
     resetCamera();
@@ -377,13 +427,14 @@ overlay.onclick = (e) => {
   }
   if (act === "resume") close();
   if (act === "exit") exit();
-  if (act === "restart" || act === "again") {
+  if (act === "reset") {
     if (!session.host) {
       exit();
       return;
     }
     session.send({ a: "reset" });
     enter();
+    checkpoint();
   }
   if (act === "endless") {
     session.send({ a: "endless" });
@@ -547,6 +598,15 @@ function frame(now) {
     if (!dialog || session.room)
       session.update(dt, ...movement(x, z, world.yaw, settings.reverse));
     const s = session.state;
+    if (!session.room && !dialog) {
+      localIn -= dt;
+      cloudIn -= dt;
+      if (localIn <= 0) {
+        checkpoint(cloudIn <= 0);
+        localIn = 4;
+        if (cloudIn <= 0) cloudIn = 24;
+      }
+    }
     if (s.won && !s.endless) {
       if (dialog !== "win") victory(s);
       if (t - lastWin > 0.71) {
