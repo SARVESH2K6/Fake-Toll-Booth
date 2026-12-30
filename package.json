@@ -1,10 +1,11 @@
 {
   "name": "fake-toll-booth",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "private": true,
   "scripts": {
     "build": "node build.cjs",
+    "offline": "npm run build && node offline.cjs",
     "test": "node --test tests/*.test.js",
     "dev": "npm run build && pch dev zodiac2k6/fake-toll-booth dist"
   },
