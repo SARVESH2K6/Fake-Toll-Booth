@@ -18,8 +18,12 @@
       <h1 id="logo" aria-label="Fake Toll Booth"></h1>
       <div class="play">
         <div class="pair modes">
-          <button id="solo" class="yellow"><i data-icon="play"></i>Classic</button>
-          <button id="empire" class="mint"><i data-icon="crown"></i>Empire</button>
+          <button id="solo" class="yellow">
+            <i data-icon="play"></i>Classic
+          </button>
+          <button id="empire" class="mint">
+            <i data-icon="crown"></i>Empire
+          </button>
         </div>
         <div class="pair">
           <button id="host" class="blue"><i data-icon="group"></i>Host</button
@@ -42,6 +46,19 @@
             <span id="goal">Golden Mega-Plaza · $15,000</span>
           </div>
         </div>
+        <button id="quickSave" class="dark" hidden>
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+          >
+            <path d="M4 3h12l5 5v13H3V3Z M8 3v6h8V3M7 21v-8h10v8" /></svg
+          ><span>Save now</span>
+        </button>
       </section>
       <button id="room" class="dark"></button>
       <div id="raid" hidden></div>
@@ -54,6 +71,15 @@
       </div>
     </div>
     <nav>
+      <label id="languageBox" class="dark"
+        ><span aria-hidden="true">◎</span
+        ><select
+          id="language"
+          lang="en"
+          aria-label="Language"
+          dir="auto"
+        ></select
+      ></label>
       <button id="shop" class="yellow" hidden>
         <i data-icon="shop"></i>Shop <kbd>B</kbd></button
       ><button id="mute" class="round dark" title="Sound [M]" aria-label="Mute">

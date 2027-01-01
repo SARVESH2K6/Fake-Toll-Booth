@@ -986,3 +986,196 @@ kbd {
     gap: 13px;
   }
 }
+#languageBox,
+#pauseLanguage {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  border-radius: 25px;
+  max-width: 13rem;
+  padding: 0.45em 0.76em;
+  align-self: center;
+}
+#languageBox span,
+#pauseLanguage span {
+  font: 900 1.4em/1 sans-serif;
+  color: #6decff;
+}
+#language,
+#pauseLocale {
+  color: white;
+  font:
+    700 clamp(13px, 1.16vw, 17px) / 1.4 system-ui,
+    sans-serif;
+  min-width: 0;
+  cursor: pointer;
+  border: 0;
+  max-width: 100%;
+  background: #182642;
+  touch-action: manipulation;
+}
+#language:focus,
+#pauseLocale:focus {
+  outline: 2px solid #ffe369;
+}
+body:not(.home) #languageBox {
+  display: none;
+}
+#pauseLanguage {
+  margin: 0.65em auto;
+}
+html:not(:lang(en)) button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+html:not(:lang(en)) #modal .item {
+  height: auto;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+html:not(:lang(en)) .play button {
+  font-size: min(1.45vw, 2.8vh);
+  letter-spacing: 0;
+  text-transform: none;
+  -webkit-text-stroke: 0;
+}
+html:not(:lang(en)) #modal .tabs {
+  flex-wrap: wrap;
+}
+html:not(:lang(en)) #modal .controls {
+  gap: 0.45em;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  overflow-wrap: anywhere;
+}
+html:not(:lang(en)) #modal h2 {
+  overflow-wrap: anywhere;
+}
+html:not(:lang(en)) .tag .say {
+  white-space: normal;
+  line-height: 1.3;
+  max-width: min(16em, 65vw);
+  width: max-content;
+}
+html:not(:lang(en)) #raid,
+html:not(:lang(en)) #toast,
+html:not(:lang(en)) #prompt {
+  white-space: normal;
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+html:not(:lang(en)) #raid {
+  width: max-content;
+  max-width: min(90vw, 42em);
+}
+html:not(:lang(en)) .goal span {
+  white-space: normal;
+  line-height: 1.24;
+  max-width: 20em;
+}
+html:not(:lang(en)) #shop {
+  max-width: 10em;
+}
+html:not(:lang(en)) .pills span {
+  white-space: normal;
+}
+:is(
+    :lang(ur),
+    :lang(hi),
+    :lang(ta),
+    :lang(te),
+    :lang(bn),
+    :lang(ar),
+    :lang(fa),
+    :lang(th)
+  )
+  body {
+  font-family: "Nirmala UI", "Segoe UI", Tahoma, sans-serif;
+  letter-spacing: 0;
+  line-height: 1.45;
+}
+.rtl
+  :is(#modal, #toast, #prompt, #raid, #alibi, .tag, .goal, .play button, .sub) {
+  direction: rtl;
+  unicode-bidi: plaintext;
+}
+.rtl
+  :is(input, kbd, .meter, .time, .total, .tag .name, .tag .pay, #room, select) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.rtl #modal .item,
+.rtl .controls {
+  text-align: right;
+}
+@media (max-aspect-ratio: 1.05) {
+  html:not(:lang(en)) .play button {
+    font-size: min(3.5vw, 1.95vh);
+  }
+}
+@media (max-width: 680px) {
+  #languageBox {
+    max-width: 44vw;
+  }
+  html:not(:lang(en)) #shop {
+    max-width: 21vw;
+    font-size: 11px;
+  }
+  html:not(:lang(en)) .goal span {
+    max-width: 13em;
+  }
+  html:not(:lang(en)) #wallet {
+    max-width: 46vw;
+  }
+  html:not(:lang(en)) #raid {
+    font-size: 13px;
+  }
+  html:not(:lang(en)) .tag .station {
+    font-size: 11px;
+  }
+}
+
+#wallet #quickSave {
+  display: flex;
+  gap: 0.45em;
+  justify-content: center;
+  align-items: center;
+  cursor: pointer;
+  pointer-events: auto;
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  max-width: 100%;
+  background: #152341ef;
+  color: #a3ffd7;
+  padding: 0.45em 0.85em;
+  border: 1px solid #ace9ff61;
+  border-radius: 18px;
+  box-shadow: 0 2px 4px #14244450;
+  font-size: clamp(12px, 1.1vw, 16px);
+  line-height: 1.25;
+  letter-spacing: 0;
+  touch-action: manipulation;
+}
+#quickSave svg {
+  flex: none;
+}
+#quickSave:disabled {
+  opacity: 0.75;
+}
+#quickSave[hidden] {
+  display: none !important;
+}
+#saved {
+  overflow-wrap: anywhere;
+  margin: 6px auto;
+}
+#saveHint {
+  overflow-wrap: anywhere;
+  max-width: 96%;
+  text-align: center;
+}
+.rtl #quickSave {
+  direction: rtl;
+}

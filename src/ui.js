@@ -1,3 +1,4 @@
+import { t, rich, locale } from "./locale.js";
 import { icon } from "./icons.js";
 import { career, headline } from "./career.js";
 import { routes, raids, guests } from "../config/empire.js";
@@ -26,8 +27,9 @@ export const fmt = (t) =>
     .padStart(3, "0");
 const tagMap = new Map();
 function set(node, html) {
-  if (node._value !== html) {
-    node.innerHTML = html;
+  if (node._value !== html || node._lang !== locale.lang) {
+    node._lang = locale.lang;
+    node.innerHTML = node.id === "room" ? html : rich(html);
     node._value = html;
   }
 }
@@ -39,7 +41,7 @@ let timer;
 export function notify(msg) {
   clearTimeout(timer);
   el("toast").hidden = !msg;
-  el("toast").textContent = msg;
+  el("toast").textContent = t(msg);
   timer = setTimeout(() => (el("toast").hidden = true), 3000);
 }
 export function earned(world, e) {
@@ -48,7 +50,7 @@ export function earned(world, e) {
   if (!pos) return;
   const f = document.createElement("div");
   f.className = "float";
-  f.textContent = "+" + money(e.v);
+  f.textContent = "+" + t(money(e.v));
   f.style.left = pos[0] + "px";
   f.style.top = pos[1] + "px";
   el("labels").append(f);
@@ -73,60 +75,61 @@ export function store(s, tab = "Booth", online = false) {
   const modal = el("modal");
   const old = modal.scrollTop,
     focus = document.activeElement?.dataset?.buy;
-  modal.innerHTML =
+  modal.innerHTML = rich(
     "<header><h2>Upgrade shop</h2><strong>" +
-    money(s.cash) +
-    '</strong><button class="close" aria-label="Close">×</button></header>' +
-    (s.emp ? career(s, tab, online) : "") +
-    (tab === "Booth"
-      ? tiers
-          .map(
-            (name, t) =>
-              "<h3>0" +
-              (t + 1) +
-              " / " +
-              name +
-              '</h3><div class="items">' +
-              upgrades
-                .filter((u) => u.tier === t)
-                .map((u) => {
-                  const cost = price(s, u),
-                    owned = s.own[u.id] || cost === Infinity;
-                  const desc =
-                    u.id === "dial" && !owned
-                      ? "Raise the toll to " +
-                        money(rates[s.level + 1]) +
-                        ". Drivers wait less."
-                      : u.id === "gold" && s.mode === "empire"
-                        ? "Open four lanes and unlock travel in Empire."
-                        : u.id === "hydro" && s.emp
-                          ? "Switch to your cover story in half a second."
-                          : u.desc;
-                  return (
-                    '<button data-buy="' +
-                    u.id +
-                    '" class="item ' +
-                    (owned ? "owned" : "") +
-                    '" ' +
-                    (owned || cost > s.cash || s.raid?.phase === "inspection"
-                      ? "disabled"
-                      : "") +
-                    ">" +
-                    icon(u.icon) +
-                    "<span>" +
-                    u.name +
-                    "<small>" +
-                    desc +
-                    "</small></span><b>" +
-                    (owned ? "✓" : money(cost)) +
-                    "</b></button>"
-                  );
-                })
-                .join("") +
-              "</div>",
-          )
-          .join("")
-      : "");
+      money(s.cash) +
+      '</strong><button class="close" aria-label="Close">×</button></header>' +
+      (s.emp ? career(s, tab, online) : "") +
+      (tab === "Booth"
+        ? tiers
+            .map(
+              (name, t) =>
+                "<h3>0" +
+                (t + 1) +
+                " / " +
+                name +
+                '</h3><div class="items">' +
+                upgrades
+                  .filter((u) => u.tier === t)
+                  .map((u) => {
+                    const cost = price(s, u),
+                      owned = s.own[u.id] || cost === Infinity;
+                    const desc =
+                      u.id === "dial" && !owned
+                        ? "Raise the toll to " +
+                          money(rates[s.level + 1]) +
+                          ". Drivers wait less."
+                        : u.id === "gold" && s.mode === "empire"
+                          ? "Open four lanes and unlock travel in Empire."
+                          : u.id === "hydro" && s.emp
+                            ? "Switch to your cover story in half a second."
+                            : u.desc;
+                    return (
+                      '<button data-buy="' +
+                      u.id +
+                      '" class="item ' +
+                      (owned ? "owned" : "") +
+                      '" ' +
+                      (owned || cost > s.cash || s.raid?.phase === "inspection"
+                        ? "disabled"
+                        : "") +
+                      ">" +
+                      icon(u.icon) +
+                      "<span>" +
+                      u.name +
+                      "<small>" +
+                      desc +
+                      "</small></span><b>" +
+                      (owned ? "✓" : money(cost)) +
+                      "</b></button>"
+                    );
+                  })
+                  .join("") +
+                "</div>",
+            )
+            .join("")
+        : ""),
+  );
   modal.scrollTop = old;
   if (focus)
     modal

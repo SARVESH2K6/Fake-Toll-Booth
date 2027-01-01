@@ -1,6 +1,6 @@
 {
   "project": "zodiac2k6/fake-toll-booth",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "channel": "public",
   "files": "dist"
 }

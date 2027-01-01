@@ -1,3 +1,4 @@
+import { t } from "./locale.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -110,6 +111,12 @@ export function canvasMap(w, h, draw) {
   const tex = new T.CanvasTexture(a);
   tex.colorSpace = T.SRGBColorSpace;
   tex.anisotropy = 4;
+  tex.userData.repaint = () => {
+    const c = a.getContext("2d");
+    c.clearRect(0, 0, w, h);
+    draw(c, w, h);
+    tex.needsUpdate = true;
+  };
   return tex;
 }
 export function panel(g, w, h, x, y, z, draw, res = 768) {
@@ -161,7 +168,7 @@ export function lettering(text, bg, fg = "#fff", size = 0.71) {
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.font = "1000 " + h * size + "px Arial Black, Arial, sans-serif";
-    c.fillText(text, w / 2, h * 0.53, w * 0.91);
+    c.fillText(t(text), w / 2, h * 0.5, w * 0.91);
   };
 }
 function cardboard(c, w, h, fee) {
@@ -193,7 +200,7 @@ function cardboard(c, w, h, fee) {
     c.fillText(s, 0, 0);
     c.restore();
   }
-  scrawl("TOLL", 0.295, 0.48, 0.84, "#30222a");
+  scrawl(t("TOLL"), 0.295, 0.48, 0.84, "#30222a");
   scrawl("$" + fee, 0.73, 0.55, 0.45 + String(fee).length * 0.09, "#126139");
   c.strokeStyle = "#126139";
   c.lineWidth = 10;
@@ -213,8 +220,9 @@ export function sign(g, x, z, scale = 1) {
     board = group(pivot);
   board.rotation.z = -0.125;
   box(board, 0xb77439, 1.62, 1.18, 0.09);
+  let fee = 1;
   const front = panel(board, 1.62, 1.18, 0, 0, 0.047, (c, w, h) =>
-    cardboard(c, w, h, 1),
+    cardboard(c, w, h, fee),
   );
   let disguise = "LEMONADE";
   const paintCover = (c, w, h) => {
@@ -224,7 +232,7 @@ export function sign(g, x, z, scale = 1) {
       c.fillStyle = i === 1 ? "#147b57" : "#402032";
       c.textAlign = "center";
       c.font = "900 " + [70, 138, 196][i] + "px Arial Black, Arial";
-      c.fillText(s, w / 2, [126, 300, 485][i], w * 0.93);
+      c.fillText(t(s), w / 2, [126, 300, 485][i], w * 0.93);
     }
   };
   const back = panel(board, 1.62, 1.18, 0, 0, -0.047, paintCover);
@@ -243,7 +251,6 @@ export function sign(g, x, z, scale = 1) {
     cyl(board, ink, 0.025, 0.025, 0.03, i * 0.59, -0.45, 0.062, 8).rotation.x =
       Math.PI / 2;
   }
-  let fee = 1;
   return {
     post,
     update(f, t, cover = "LEMONADE") {

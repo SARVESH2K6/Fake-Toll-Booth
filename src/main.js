@@ -1,3 +1,4 @@
+import { t, rich, locale } from "./locale.js";
 import { World } from "./world.js";
 import { modes, routes } from "../config/empire.js";
 import { Saves } from "./saves.js";
@@ -91,7 +92,7 @@ try {
 function audioUI() {
   mute(muted);
   el("mute").innerHTML = icon(muted ? "muted" : "sound");
-  el("mute").setAttribute("aria-label", muted ? "Unmute" : "Mute");
+  el("mute").setAttribute("aria-label", t(muted ? "Unmute" : "Mute"));
 }
 audioUI();
 let storage;
@@ -100,14 +101,67 @@ try {
 } catch {}
 const saves = new Saves(window.patch, storage, notify);
 function showSaves() {
-  const labels = ["classic", "empire"]
+  const labels = ["classic", "empire", "rush", "bankrupt"]
     .filter((m) => saves.data[m])
-    .map((m) => modes[m][0]);
+    .map((m) => t(modes[m][0]));
   el("saveHint").textContent = labels.length
-    ? "Resume · " + labels.join(" / ")
-    : "Solo · 1–4 player co-op";
+    ? t("Resume") + " · " + labels.join(" / ")
+    : t("Solo · 1–4 player co-op");
 }
 saves.ready.then(showSaves);
+const picker = el("language");
+function localize() {
+  picker.innerHTML = locale.choices();
+  el("quickSave").lastElementChild.textContent = t("Save now");
+  for (const [id, label] of Object.entries({
+    solo: "Classic",
+    empire: "Empire",
+    host: "Host",
+    join: "Join",
+    more: "Challenges & scores",
+    shop: "Shop",
+  })) {
+    const node = [...el(id).childNodes].find(
+      (n) => n.nodeType === 3 && n.data.trim(),
+    );
+    if (node) node.data = t(label) + " ";
+  }
+  for (const [id, label] of Object.entries({
+    language: "Language",
+    game: "Desert highway",
+    help: "Controls",
+    jump: "Jump",
+    use: "Interact",
+  }))
+    el(id).setAttribute("aria-label", t(label));
+  el("mute").title = t("Sound [M]");
+  el("help").title = t("Controls [Esc]");
+  audioUI();
+  showSaves();
+  clearTags();
+  notify("");
+  // Repaint textures in place, even inside a running co-op game.
+  const seen = new Set();
+  world.scene.traverse((o) => {
+    const map = o.material?.map;
+    if (map?.userData.repaint && !seen.has(map)) {
+      map.userData.repaint();
+      seen.add(map);
+    }
+  });
+}
+function choose(code) {
+  locale.use(code);
+  localize();
+  storeKey = "";
+  if (dialog === "help") {
+    close();
+    help();
+  }
+  picker.blur();
+}
+picker.onchange = () => choose(picker.value);
+localize();
 let localIn = 0,
   cloudIn = 0;
 function checkpoint(sync = true) {
@@ -115,7 +169,7 @@ function checkpoint(sync = true) {
     const pending = saves.save(session.state, sync);
     if (pending)
       pending.then(() => {
-        if (el("saved")) el("saved").textContent = saves.status;
+        if (el("saved")) el("saved").textContent = t(saves.status);
       });
     return pending;
   }
@@ -125,9 +179,9 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) checkpoint();
 });
 window.patch?.addEventListener?.("playerchange", () => {
-  if ((window.patch.player?.id || "guest") !== saves.id) {
-    saves.stopped = true;
-    notify("Account changed. Reload before continuing.");
+  if (saves.initialized && (window.patch.player?.id || "guest") !== saves.id) {
+    saves.changeAccount();
+    if (el("saved")) el("saved").textContent = t(saves.status);
   }
 });
 function event(e) {
@@ -185,10 +239,11 @@ function show(id, html) {
   dialog = id;
   overlay.hidden = false;
   modal.className = id;
-  modal.innerHTML =
+  modal.innerHTML = rich(
     (id === "win" || id === "store"
       ? ""
-      : '<button class="close" aria-label="Close">×</button>') + html;
+      : '<button class="close" aria-label="Close">×</button>') + html,
+  );
   modal.scrollTop = 0;
   modal
     .querySelector("button:not(.close),input")
@@ -218,6 +273,9 @@ function enter() {
   el("help").innerHTML = icon("pause");
   el("title").hidden = true;
   el("shop").hidden = el("hud").hidden = false;
+  el("quickSave").hidden = !!session.room;
+  localIn = 0;
+  cloudIn = 0;
   keys.clear();
   resetCamera();
   world.init();
@@ -254,7 +312,7 @@ function joinView(code = "", error = "") {
   const input = modal.querySelector("input");
   input.value = code;
   input.focus();
-  modal.querySelector(".error").textContent = error;
+  modal.querySelector(".error").textContent = t(error);
   modal.querySelector("form").onsubmit = (e) => {
     e.preventDefault();
     connect(input.value.trim().toUpperCase());
@@ -279,7 +337,7 @@ function help() {
       "<p>Stop cars and collect tolls. When the siren sounds, pull the red lever and retract any spikes at the violet switch.</p>" +
       (playing
         ? (session.room
-            ? "<p>The room keeps playing.</p>"
+            ? "<p>The room keeps playing.</p><p>Keep this room code to return.</p>"
             : '<p id="saved">' +
               (saves.status || "Auto-save on") +
               '</p><button class="blue" data-act="save">Save now</button>') +
@@ -293,6 +351,13 @@ function help() {
           "</button>"
         : '<button class="yellow" data-act="resume">Got it</button>'),
   );
+  const menu = el("languageBox").cloneNode(true);
+  menu.id = "pauseLanguage";
+  const choice = menu.querySelector("select");
+  choice.id = "pauseLocale";
+  choice.value = locale.lang;
+  choice.onchange = () => choose(choice.value);
+  modal.querySelector("h2").after(menu);
 }
 let tab = "Booth";
 function shop() {
@@ -378,7 +443,7 @@ function victory(s) {
         : "") +
       '<button class="blue" data-act="again">Play Again</button><button class="dark" data-act="exit">Title</button>',
   );
-  modal.querySelector("h2").textContent = s.result || "Golden Mega-Plaza!";
+  modal.querySelector("h2").textContent = t(s.result || "Golden Mega-Plaza!");
   if (s.mode === "wars")
     modal.querySelector(".stats").textContent = s.players
       .map((p) => p.name + " $" + p.score)
@@ -419,6 +484,26 @@ async function solo(mode) {
   if (saved) notify("Welcome back! Your cone missed you.");
   else if (mode !== "classic") notify(modes[mode][1]);
 }
+async function saveNow(button) {
+  if (!playing || session.room || button.disabled) return;
+  const run = session.state;
+  button.disabled = true;
+  try {
+    const sync = checkpoint();
+    const local = saves.status || "Save pending";
+    if (el("saved")) el("saved").textContent = t(local);
+    else notify(local);
+    await sync;
+    if (session.state !== run) return;
+    const status = saves.status || "Save pending";
+    if (el("saved")) el("saved").textContent = t(status);
+    else if (!dialog && !run.raid) notify(status);
+    showSaves();
+  } finally {
+    button.disabled = false;
+  }
+}
+el("quickSave").onclick = () => saveNow(el("quickSave"));
 el("solo").onclick = () => solo("classic");
 el("empire").onclick = () => solo("empire");
 function choices(host) {
@@ -467,7 +552,7 @@ function choices(host) {
         ) {
           const button = document.createElement("button");
           button.className = "yellow";
-          button.textContent = "Rejoin Empire · " + r.code;
+          button.textContent = t("Rejoin Empire") + " · " + r.code;
           button.onclick = () => connect(r.code);
           modal.querySelector("h2").after(button);
         }
@@ -489,11 +574,12 @@ async function scores() {
         ? list
             .map((p, i) => i + 1 + ". " + p.name + " · $" + p.score)
             .join("\n")
-        : "No finishes yet. Host a race with a friend!";
+        : t("No finishes yet. Host a race with a friend!");
   } catch {
     if (dialog === "scores")
-      modal.querySelector("p").textContent =
-        "Play on Patch to see room scores.";
+      modal.querySelector("p").textContent = t(
+        "Play on Patch to see room scores.",
+      );
   }
 }
 el("join").onclick = () => joinView();
@@ -560,10 +646,7 @@ overlay.onclick = (e) => {
     enter();
     checkpoint();
   }
-  if (act === "save")
-    Promise.resolve(checkpoint()).then(() => {
-      if (el("saved")) el("saved").textContent = saves.status || "Save pending";
-    });
+  if (act === "save") saveNow(b);
   if (act === "restart" || act === "again") {
     if (!session.host) {
       exit();
@@ -600,6 +683,7 @@ overlay.onclick = (e) => {
   }
 };
 addEventListener("keydown", (e) => {
+  if (e.target.tagName === "SELECT") return;
   start();
   if (e.code === "Escape" && !e.repeat) {
     help();
@@ -766,7 +850,7 @@ function frame(now) {
       if (localIn <= 0) {
         checkpoint(cloudIn <= 0);
         localIn = 4;
-        if (cloudIn <= 0) cloudIn = 24;
+        if (cloudIn <= 0) cloudIn = 12;
       }
     }
     if (s.won && !s.endless) {

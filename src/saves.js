@@ -56,6 +56,8 @@ export class Saves {
     this.remoteReady = {};
     this.id = "guest";
     this.stopped = false;
+    this.synced = {};
+    this.initialized = false;
     this.ready = this.load();
   }
   path(m) {
@@ -78,8 +80,10 @@ export class Saves {
           ? this.api.localSaves
           : null;
     } catch {
+      // Keep transient identity failures out of other players' namespaces.
       this.id = "offline";
     }
+    this.initialized = true;
     await Promise.all(
       modes.map(async (m) => {
         const here = this.read(m);
@@ -91,11 +95,28 @@ export class Saves {
           if (there && !valid(there, m)) return;
           this.remote[m] = there?.rev;
           this.remoteReady[m] = true;
-          if (there && (!this.data[m] || there.time >= this.data[m].time))
+          if (there && (!this.data[m] || there.time >= this.data[m].time)) {
             this.data[m] = there;
+            // Cache restored progress before play, including on a new browser.
+            if (this.read(m)?.rev === this.local[m]) this.writeDevice(m, there);
+          }
         } catch {}
       }),
     );
+  }
+  writeDevice(m, entry) {
+    try {
+      this.storage.setItem(this.path(m), JSON.stringify(entry));
+      this.local[m] = entry.rev;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  changeAccount() {
+    this.stopped = true;
+    this.status = "Account changed. Reload before continuing.";
+    this.onStatus(this.status);
   }
   resume(m) {
     return this.data[m] ? copy(this.data[m].state) : null;
@@ -120,16 +141,19 @@ export class Saves {
       rev: time + "-" + Math.random().toString(36).slice(2),
       state,
     };
-    if (!valid(entry, m)) return;
-    if (this.read(m)?.rev !== this.local[m]) return this.conflict(m);
-    this.data[m] = entry;
-    try {
-      this.storage.setItem(this.path(m), JSON.stringify(entry));
-      this.local[m] = entry.rev;
-      this.status = "Saved on this device";
-    } catch {
+    if (!valid(entry, m)) {
       this.status = "Device save unavailable";
+      this.onStatus(this.status);
+      return;
     }
+    if (this.read(m)?.rev !== this.local[m]) return this.conflict(m);
+    if (!this.remoteReady[m] && this.cloud && !Object.hasOwn(this.synced, m))
+      this.synced[m] = this.data[m]?.rev;
+    this.data[m] = entry;
+    this.active = m;
+    this.status = this.writeDevice(m, entry)
+      ? "Saved on this device"
+      : "Device save unavailable";
     if (sync) return this.flush(m);
   }
   conflict(m) {
@@ -138,20 +162,39 @@ export class Saves {
     this.onStatus(this.status);
   }
   flush(m) {
-    if (!this.remoteReady[m] || this.blocked[m] || this.stopped) return;
-    return (this.busy[m] ??= this.upload(m));
+    if (!this.cloud || this.blocked[m] || this.stopped) return;
+    return (this.busy[m] ??= this.upload(m).finally(() => {
+      delete this.busy[m];
+    }));
   }
   async upload(m) {
     try {
+      // A failed initial read must not permanently disable cloud saves. Only
+      // retry a write if the remote copy matches our starting checkpoint.
+      const user = await limit(this.api.getPlayer());
+      if (this.stopped || this.blocked[m]) return;
+      if ((user?.id || "guest") !== this.id) return this.changeAccount();
+      if (!this.remoteReady[m]) {
+        const prior = await limit(this.cloud.get(key(m)));
+        if (this.stopped || this.blocked[m]) return;
+        if (
+          prior &&
+          (!valid(prior, m) ||
+            (prior.rev !== this.synced[m] && prior.rev !== this.data[m]?.rev))
+        )
+          throw { code: "save_conflict" };
+        this.remote[m] = prior?.rev;
+        this.remoteReady[m] = true;
+      }
       do {
         const entry = this.data[m];
         if (!entry || entry.rev === this.remote[m]) break;
-        const user = await this.api.getPlayer();
-        if ((user?.id || "guest") !== this.id || this.stopped) return;
+        if (this.read(m)?.rev !== this.local[m]) return this.conflict(m);
         // Patch set is conditional on the revision fetched by get.
         await this.cloud.set(key(m), entry);
         this.remote[m] = entry.rev;
-        this.status = user ? "Saved to Patch" : "Saved on this device";
+        if (this.active === m && !this.stopped && !this.blocked[m])
+          this.status = user ? "Saved to Patch" : "Saved on this device";
       } while (
         !this.stopped &&
         !this.blocked[m] &&
@@ -172,12 +215,11 @@ export class Saves {
           }
         } catch {}
         this.conflict(m);
-      } else
-        this.status = this.local[m]
-          ? "Device saved · sync pending"
-          : "Save pending";
-    } finally {
-      delete this.busy[m];
+      } else if (this.active === m && !this.stopped && !this.blocked[m])
+        this.status =
+          this.local[m] === this.data[m]?.rev
+            ? "Device saved · sync pending"
+            : "Device save unavailable";
     }
   }
 }
